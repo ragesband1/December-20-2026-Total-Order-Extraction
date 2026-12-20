@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Total Order Extraction</title>
+<meta name="claude:search" content="Private phone-only order tracker with a password lock. Save shopping order links and prices, extract total or separate receipts as text files, and keep a trash that needs a password. Dark cinematic theme with sound and motion effects.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--gold:#d4af37;--ink:#eef0ff;--panel:#0f1024}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#05060f;color:var(--ink);font-family:"Trebuchet MS",system-ui,-apple-system,sans-serif}
+.aurora{position:fixed;inset:-25%;z-index:-2;filter:blur(40px);opacity:.7;pointer-events:none;background:radial-gradient(38% 28% at 30% 30%,#19f5a0,transparent 70%),radial-gradient(34% 26% at 72% 36%,#7b5cff,transparent 70%),radial-gradient(44% 30% at 50% 85%,#00c8ff,transparent 70%);animation:aur 16s ease-in-out infinite alternate}
+@keyframes aur{from{transform:translate(-4%,0) rotate(0)}to{transform:translate(4%,-3%) rotate(10deg)}}
+.stage{perspective:900px;max-width:480px;margin:0 auto;padding:18px 14px 40px}
+.stage.quake{animation:q .5s}
+@keyframes q{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(3px,-2px)}30%,50%,70%{transform:translate(-5px,2px)}40%,60%{transform:translate(5px,-1px)}}
+.card{transform-style:preserve-3d;transition:transform .2s;background:rgba(15,16,36,.84);border:1px solid var(--gold);border-radius:18px;padding:18px;box-shadow:0 0 36px #d4af3733,inset 0 0 40px #0006}
+h1{font-size:19px;letter-spacing:2px;text-transform:uppercase;text-align:center;color:var(--gold);margin:4px 0 2px;text-shadow:0 0 12px #d4af3799}
+.sub{text-align:center;font-size:11px;opacity:.7;letter-spacing:1.5px;margin-bottom:12px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1.5px;color:var(--gold);margin:18px 0 8px;border-bottom:1px solid #d4af3744;padding-bottom:4px}
+input,textarea{width:100%;background:#070816;color:var(--ink);border:1px solid #3a3d6e;border-radius:10px;padding:11px;font-size:15px;margin-bottom:8px;font-family:inherit}
+textarea{min-height:84px}
+button{background:linear-gradient(180deg,#ffd76a,#b8860b);color:#1a1200;border:0;border-radius:10px;padding:10px 12px;font-weight:700;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;margin:4px 4px 4px 0}
+button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+button.danger{background:linear-gradient(180deg,#ff5a5f,#a0151a);color:#fff}
+.item{background:#0a0b1e;border:1px solid #2a2d55;border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px}
+.item small{display:block;opacity:.65;font-size:11px;margin:4px 0;word-break:break-all}
+.total{font-size:21px;font-weight:800;color:var(--gold);text-align:center;margin:12px 0;text-shadow:0 0 14px #d4af37aa}
+.err{color:#ff7373;font-size:13px;min-height:18px}
+pre{white-space:pre-wrap;word-break:break-word;background:#070816;border:1px solid #2a2d55;border-radius:10px;padding:10px;font-size:12px;max-height:260px;overflow:auto}
+#lock{text-align:center;padding:24px 4px}
+#main{display:none}
+body.open #main{display:block}
+body.open #lock{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:50;padding:16px}
+.dialog{width:min(88vw,340px);background:var(--panel);border:1px solid var(--gold);border-radius:16px;padding:20px;box-shadow:0 0 40px #d4af3766;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.dialog h3{margin:0 0 4px;color:var(--gold);font-size:17px}
+.dialog .hint{font-size:12px;opacity:.7;margin:0 0 12px}
+.dialog input{text-align:center;letter-spacing:4px}
+.dialog button{width:100%;margin:4px 0 0}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+.shake{animation:sx .4s}
+@keyframes sx{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.shard{position:fixed;z-index:61;background:linear-gradient(135deg,#2b2350,#0c0a1a 60%,#3a2a08);pointer-events:none}
+.flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:70}
+.flash.on{animation:fl .5s}
+@keyframes fl{from{opacity:.5}to{opacity:0}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--gold);padding:10px 16px;border-radius:12px;font-size:13px;z-index:80;display:none;max-width:90vw;text-align:center}
+.toast.on{display:block}
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+<div class="flash" id="flash"></div>
+<div class="stage" id="stage">
+<div class="card" id="card">
+<h1>&#9876; Total Order Extraction</h1>
+<div class="sub">CAMELOT ENGINE &middot; PHONE + PC</div>
+<div id="lock">
+<p>&#128274; Naka-lock. Pindutin para mag-unlock.</p>
+<button id="unlockBtn">&#128275; Unlock</button>
+</div>
+<div id="main">
+<div style="text-align:center"><button class="ghost" id="muteBtn">&#128266; Sound: ON</button></div>
+<h2>Add order &middot; TikTok link only</h2>
+<input id="fLink" type="url" placeholder="TikTok order link" autocomplete="off" autocapitalize="off" spellcheck="false">
+<input id="fItem" placeholder="Item / product name" maxlength="80">
+<input id="fAmt" inputmode="decimal" placeholder="Amount &#8369;">
+<button id="addBtn">&#128190; Save order</button>
+<div class="err" id="addErr"></div>
+<h2>Bulk paste &middot; link | item | amount</h2>
+<textarea id="bulk" placeholder="https://vt.tiktok.com/xxxx | Lamp | 499"></textarea>
+<button id="bulkBtn">&#128229; Import lines</button>
+<h2>Orders</h2>
+<div id="orders"></div>
+<div class="total" id="total"></div>
+<button id="ext1">&#129534; Extract TOTAL receipt</button>
+<button id="ext2" class="ghost">&#129534; Extract SEPARATE receipts</button>
+<h2>History &middot; receipts</h2>
+<div id="history"></div>
+<h2>Trash &middot; deleted</h2>
+<div id="trash"></div>
+<div id="trashView"></div>
+</div>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const PHONE_ONLY = false;
+const PASS_HASH = "a29011f5129206438a06973b1eb09ba3dacf2faef292dc7a271644736cf0b04a";
+const KEY = "tto_v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const money = n => '\u20B1' + Number(n).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const when = iso => new Date(iso).toLocaleString('en-PH');
+const sumOf = list => list.reduce((s, o) => s + o.amount, 0);
+const isTT = s => { try { const h = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s).hostname; return /(^|\.)tiktok\.com$/i.test(h); } catch (e) { return false; } };
+const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
+
+let db = {orders: [], trash: [], receipts: []};
+try { db = Object.assign(db, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Hindi ma-save: naka-off ang storage.'); } };
+let unlocked = false, muted = false, music = null, actx = null, openTrash = null, tt;
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
+
+const ctx = () => { try { return actx || (actx = new (window.AudioContext || window.webkitAudioContext)()); } catch (e) { return null; } };
+function tone(f, d, type = 'sine', v = .15, at = 0) {
+  if (muted) return;
+  try { const c = ctx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+function crash() {
+  if (muted) return;
+  try {
+    const c = ctx(), n = Math.floor(c.sampleRate * .7), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(3000, c.currentTime); f.frequency.exponentialRampToValueAtTime(200, c.currentTime + .7);
+    g.gain.value = .5; s.buffer = b; s.connect(f).connect(g).connect(c.destination); s.start();
+  } catch (e) {}
+}
+function say(t, doom) {
+  if (muted || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.pitch = doom ? .4 : 1; u.rate = doom ? .8 : 1.05;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function startMusic() {
+  if (music || muted) return;
+  try {
+    const c = ctx(), g = c.createGain(), f = c.createBiquadFilter();
+    g.gain.value = .035; f.type = 'lowpass'; f.frequency.value = 700; f.connect(g).connect(c.destination);
+    music = {oscs: [55, 110, 164.81, 246.94].map((hz, i) => { const o = c.createOscillator(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = hz; o.connect(f); o.start(); return o; })};
+  } catch (e) { music = null; }
+}
+function stopMusic() { if (!music) return; music.oscs.forEach(o => { try { o.stop(); } catch (e) {} }); music = null; }
+function clickSnd() { tone(1400, .05, 'square', .06); }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) clickSnd(); }, true);
+$('muteBtn').onclick = () => {
+  muted = !muted;
+  $('muteBtn').textContent = '\uD83D\uDD0A Sound: ' + (muted ? 'OFF' : 'ON');
+  if (muted) { stopMusic(); if (window.speechSynthesis) speechSynthesis.cancel(); } else startMusic();
+};
+
+function flashNow() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+function fx4dx() { const s = $('stage'); s.classList.remove('quake'); void s.offsetWidth; s.classList.add('quake'); flashNow(); navigator.vibrate?.([120, 60, 160]); }
+
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+
+function shatter(box) {
+  const r = box.getBoundingClientRect(), C = 4, R = 3, w = r.width / C, h = r.height / R, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  for (let c = 0; c < C; c++) for (let k = 0; k < R; k++) for (let t = 0; t < 2; t++) {
+    const x = r.left + c * w, y = r.top + k * h, s = document.createElement('div');
+    s.className = 'shard';
+    s.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;clip-path:${t ? 'polygon(100% 0,100% 100%,0 100%)' : 'polygon(0 0,100% 0,0 100%)'}`;
+    document.body.appendChild(s);
+    const dx = x + w / 2 - cx, dy = y + h / 2 - cy, L = Math.hypot(dx, dy) || 1, d = 180 + Math.random() * 260;
+    s.animate([{transform: 'none', opacity: 1}, {transform: `translate(${dx / L * d}px,${dy / L * d + 140}px) rotate(${(Math.random() - .5) * 900}deg)`, opacity: 0}], {duration: 800 + Math.random() * 500, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards'});
+  }
+  crash(); flashNow();
+  setTimeout(() => document.querySelectorAll('.shard').forEach(n => n.remove()), 1500);
+}
+
+function askPass(action) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = `<div class="dialog"><h3>what is the password please</h3><p class="hint">${esc(action)}</p><input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"><div class="err" id="pe"></div><button id="pok">Enter</button></div>`;
+    document.body.appendChild(wrap);
+    const box = wrap.firstElementChild, inp = box.querySelector('#pw'), pe = box.querySelector('#pe');
+    let done = false;
+    const finish = ok => { if (done) return; done = true; wrap.remove(); resolve(ok); };
+    const check = async () => {
+      if (done) return;
+      ctx();
+      let ok = false;
+      try { ok = (await sha(inp.value)) === PASS_HASH; } catch (e) { pe.textContent = 'Hindi ma-check ang password dito.'; return; }
+      if (ok) { inp.value = ''; finish(true); return; }
+      inp.value = ''; pe.textContent = 'Mali ang password.';
+      box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+      tone(110, .4, 'sawtooth', .2); say('Access denied.', true);
+    };
+    box.querySelector('#pok').onclick = check;
+    inp.onkeydown = e => { if (e.key === 'Enter') check(); };
+    wrap.onclick = e => { if (e.target === wrap && !done) { done = true; shatter(box); wrap.remove(); resolve(false); } };
+    setTimeout(() => inp.focus(), 60);
+  });
+}
+
+async function unlock() {
+  if (unlocked) return;
+  if (PHONE_ONLY && !isPhone) { $('lock').querySelector('p').textContent = '\uD83D\uDCF1 Phone lang ang pwedeng gumamit nito.'; $('unlockBtn').hidden = true; return; }
+  say('What is the password, please?', true);
+  if (!await askPass('I-unlock ang Total Order Extraction')) return;
+  unlocked = true; document.body.classList.add('open');
+  tone(523, .25); tone(784, .4, 'sine', .15, .18);
+  say('Access granted. Welcome back.', true);
+  fx4dx(); startMusic(); render();
+}
+$('unlockBtn').onclick = unlock;
+setTimeout(unlock, 350);
+document.addEventListener('visibilitychange', () => { if (document.hidden && unlocked) location.reload(); });
+document.addEventListener('pointermove', e => { $('card').style.transform = `rotateY(${(e.clientX / innerWidth - .5) * 10}deg) rotateX(${(.5 - e.clientY / innerHeight) * 10}deg)`; });
+
+function addOrder(link, item, amount) { db.orders.unshift({id: uid(), link, item: item || '(walang pangalan)', amount, savedAt: new Date().toISOString()}); }
+$('addBtn').onclick = () => {
+  const link = $('fLink').value.trim(), amt = parseFloat($('fAmt').value.replace(/[^0-9.]/g, ''));
+  if (!isTT(link)) { $('addErr').textContent = 'Hindi TikTok link. Hindi ko ito tatanggapin.'; return; }
+  if (!(amt >= 0)) { $('addErr').textContent = 'Ilagay ang amount.'; return; }
+  addOrder(link, $('fItem').value.trim(), amt); save();
+  $('fLink').value = $('fItem').value = $('fAmt').value = ''; $('addErr').textContent = '';
+  tone(660, .15); toast('Na-save \u2714 ' + when(db.orders[0].savedAt)); render();
+};
+$('bulkBtn').onclick = () => {
+  let ok = 0, bad = 0;
+  $('bulk').value.split('\n').forEach(line => {
+    if (!line.trim()) return;
+    const p = line.split('|').map(x => x.trim()), link = p[0] || '', amt = parseFloat((p[2] || '').replace(/[^0-9.]/g, ''));
+    if (isTT(link) && amt >= 0) { addOrder(link, p[1] || '', amt); ok++; } else bad++;
+  });
+  save(); if (ok) $('bulk').value = '';
+  toast(`${ok} na-save${bad ? ', ' + bad + ' hindi valid' : ''}`); render();
+};
+
+function receiptText(mode, list) {
+  const sep = '-'.repeat(32), now = new Date().toLocaleString('en-PH');
+  if (mode === 'total') return ['TOTAL ORDER RECEIPT', 'Generated: ' + now, 'Orders: ' + list.length, sep, ...list.map((o, n) => `${n + 1}. ${o.item} | ${money(o.amount)} | ${when(o.savedAt)}\n   ${o.link}`), sep, 'TOTAL: ' + money(sumOf(list))].join('\n');
+  return ['SEPARATE ORDER RECEIPTS', 'Generated: ' + now, ...list.map((o, n) => ['', 'ORDER #' + (n + 1), 'Item: ' + o.item, 'Amount: ' + money(o.amount), 'Saved: ' + when(o.savedAt), 'Link: ' + o.link, sep].join('\n')), 'TOTAL: ' + money(sumOf(list))].join('\n');
+}
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500);
+}
+async function extract(mode) {
+  if (!db.orders.length) return toast('Walang order na ie-extract.');
+  if (!await askPass(mode === 'total' ? 'I-extract ang TOTAL receipt' : 'I-extract ang SEPARATE receipts')) return;
+  const list = [...db.orders], text = receiptText(mode, list);
+  db.receipts.unshift({id: uid(), kind: mode, createdAt: new Date().toISOString(), count: list.length, total: sumOf(list), text});
+  save(); download(`receipt-${mode}-${Date.now()}.txt`, text); say('Receipt extracted.'); toast('Resibo na-extract \u2714'); render();
+}
+async function redownload(id) {
+  if (!await askPass('I-download ulit ang resibo')) return;
+  const r = db.receipts.find(x => x.id === id);
+  if (r) download(`receipt-${r.kind}-${r.createdAt.slice(0, 10)}.txt`, r.text);
+}
+async function trashOrder(id) {
+  if (!await askPass('I-delete ang order? Mapupunta sa Trash.')) return;
+  const i = db.orders.findIndex(x => x.id === id); if (i < 0) return;
+  db.trash.unshift({id: uid(), kind: 'order', data: db.orders.splice(i, 1)[0], deletedAt: new Date().toISOString()});
+  save(); toast('Nasa Trash na ang order.'); render();
+}
+async function trashReceipt(id) {
+  if (!await askPass('I-delete ang resibo? Mapupunta sa Trash.')) return;
+  const i = db.receipts.findIndex(x => x.id === id); if (i < 0) return;
+  db.trash.unshift({id: uid(), kind: 'receipt', data: db.receipts.splice(i, 1)[0], deletedAt: new Date().toISOString()});
+  save(); toast('Nasa Trash na ang resibo.'); render();
+}
+async function viewTrash(id) {
+  if (openTrash === id) { openTrash = null; render(); return; }
+  if (!await askPass('Tingnan ang laman ng deleted item')) return;
+  openTrash = id; render();
+}
+async function restore(id) {
+  if (!await askPass('I-restore ang item')) return;
+  const i = db.trash.findIndex(t => t.id === id); if (i < 0) return;
+  const t = db.trash.splice(i, 1)[0];
+  (t.kind === 'order' ? db.orders : db.receipts).unshift(t.data);
+  if (openTrash === id) openTrash = null;
+  save(); toast('Na-restore \u2714'); render();
+}
+async function purge(id) {
+  if (!await askPass('Permanent na mabubura. Hindi na mababalik.')) return;
+  db.trash = db.trash.filter(t => t.id !== id); if (openTrash === id) openTrash = null;
+  save(); render();
+}
+const acts = {trashOrder, redownload, trashReceipt, viewTrash, restore, purge};
+$('main').onclick = e => { const b = e.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](b.dataset.id); };
+$('ext1').onclick = () => extract('total');
+$('ext2').onclick = () => extract('separate');
+
+function render() {
+  $('orders').innerHTML = db.orders.length ? db.orders.map(o => `<div class="item"><b>${esc(o.item)}</b> &middot; ${money(o.amount)}<small>${esc(when(o.savedAt))}<br>${esc(o.link)}</small><button class="ghost" data-act="trashOrder" data-id="${o.id}">&#128465; Delete</button></div>`).join('') : '<div class="item">Wala pang order.</div>';
+  $('total').textContent = `TOTAL: ${money(sumOf(db.orders))} \u00B7 ${db.orders.length} order`;
+  $('history').innerHTML = db.receipts.length ? db.receipts.map(r => `<div class="item"><b>${r.kind === 'total' ? 'TOTAL' : 'SEPARATE'}</b> &middot; ${r.count} order &middot; ${money(r.total)}<small>${esc(when(r.createdAt))}</small><button class="ghost" data-act="redownload" data-id="${r.id}">&#11015; Download</button><button class="ghost" data-act="trashReceipt" data-id="${r.id}">&#128465; Delete</button></div>`).join('') : '<div class="item">Wala pang resibo.</div>';
+  $('trash').innerHTML = db.trash.length ? db.trash.map(t => `<div class="item">&#128465; ${t.kind === 'order' ? 'Order' : 'Resibo'} &middot; deleted ${esc(when(t.deletedAt))}<br><button class="ghost" data-act="viewTrash" data-id="${t.id}">&#128065; View</button><button class="ghost" data-act="restore" data-id="${t.id}">&#9851; Restore</button><button class="danger" data-act="purge" data-id="${t.id}">&#10006; Forever</button></div>`).join('') : '<div class="item">Walang laman ang Trash.</div>';
+  const tv = db.trash.find(t => t.id === openTrash);
+  $('trashView').innerHTML = tv ? `<pre>${esc(tv.kind === 'order' ? JSON.stringify(tv.data, null, 2) : tv.data.text)}</pre>` : '';
+}
+</script>
+</body>
+</html>
